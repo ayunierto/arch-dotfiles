@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# CLI para instalar/desinstalar extras de los dotfiles de forma independiente.
+set -euo pipefail
+
+DOTFILES_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+
+usage() {
+  echo "Uso: module <list|install|uninstall> [nombre]" >&2
+  exit 1
+}
+
+disponibles() {
+  local dir nombres=""
+  for dir in "$DOTFILES_DIR"/extras/*/; do
+    [[ -d "$dir" ]] || continue
+    nombres+="${nombres:+ }$(basename "$dir")"
+  done
+  echo "${nombres:-ninguno}"
+}
+
+cmd="${1:-}"
+name="${2:-}"
+
+case "$cmd" in
+  list)
+    for dir in "$DOTFILES_DIR"/extras/*/; do
+      [[ -d "$dir" ]] || continue
+      mod="$(basename "$dir")"
+      if [[ -f "$dir/.installed" ]]; then
+        estado="instalado"
+      else
+        estado="no instalado"
+      fi
+      printf '%-20s %s\n' "$mod" "$estado"
+    done
+    ;;
+  install | uninstall)
+    [[ -n "$name" ]] || usage
+    script="$DOTFILES_DIR/extras/$name/$cmd.sh"
+    if [[ ! -f "$script" ]]; then
+      echo "Módulo no disponible: $name (disponibles: $(disponibles))" >&2
+      exit 1
+    fi
+    bash "$script"
+    ;;
+  *)
+    usage
+    ;;
+esac

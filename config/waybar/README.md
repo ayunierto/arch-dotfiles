@@ -35,13 +35,21 @@ Indica en un vistazo si DeepSeek cobra tarifa completa o el **50% de descuento**
 
 > La evaluación se hace en **UTC**, no en hora local: en Perú (UTC-5) los bordes de día no calzan con un simple "lun–vie". Por eso el cálculo lo hace el script con aritmética sobre el epoch (sin `date -u`), no el `.jsonc`. Los feriados públicos chinos (en los que nunca hay peak) se ignoran.
 
+**Es un extra, no va en el instalador general.** Se instala y desinstala por separado:
+
+```bash
+module install deepseek    # symlink + registro en la barra + notificador
+module uninstall deepseek  # revierte todo (idempotente)
+```
+
 ### Componentes
 
-- `modules/custom-deepseek.jsonc` — módulo `custom/deepseek` con `return-type: json`, `interval: 300` y `signal: 3` (SIGRTMIN+3).
-- `scripts/deepseek-peak.sh` — lógica compartida, dos modos:
+- `extras/deepseek/custom-deepseek.jsonc` — módulo `custom/deepseek` con `return-type: json`, `interval: 300` y `signal: 3` (SIGRTMIN+3). Al instalar se enlaza a `modules/custom-deepseek.jsonc`.
+- `extras/deepseek/deepseek-peak.sh` — lógica compartida, dos modos:
   - `status` — imprime el JSON para waybar (`text`, `class`, `tooltip` con la próxima transición en hora local).
-  - `watch` — bucle que lanza `notify-send` cuando cambia la tarifa (se arranca desde `config/hypr/scripts/autostart/services`) y además dispara `pkill -RTMIN+3 -x waybar` para que el icono se refresque en el mismo instante.
-- `bars/top/top-bar-2.css` — estilos: `.offpeak` → `@Teal`, `.peak` → `@warning`. Iconos: `󰁅` (precio baja) y `󰁔` (precio sube).
+  - `watch` — bucle que lanza `notify-send` cuando cambia la tarifa. Lo arranca `module install deepseek` y, si está instalado, `config/hypr/scripts/autostart/services` en cada login; además dispara `pkill -RTMIN+3 -x waybar` para que el icono se refresque en el mismo instante.
+- `bars/top/top-bar-2.css` — estilos registrados por el extra: `.offpeak` → `@Teal`, `.peak` → `@warning`. Iconos: `󰑯` (50% off-peak) y `󰀩` (tarifa completa).
+- El registro en la barra ( `modules-left`, `include`, la `.css` y el autostart) son bloques marcadores idempotentes que añade `install.sh` y revierte `uninstall.sh` byte a byte.
 
 ### Horario local (Perú, UTC-5)
 

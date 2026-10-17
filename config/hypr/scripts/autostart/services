@@ -12,9 +12,11 @@ waybar &
 # Notification Daemon
 swaync &
 
+# >>> deepseek-watch >>>
 # DeepSeek peak/off-peak notifications
 "$HOME"/.config/waybar/scripts/deepseek-peak.sh watch &
 
+# <<< deepseek-watch <<<
 # OSD (brillo/volumen en pantalla)
 swayosd-server &
 

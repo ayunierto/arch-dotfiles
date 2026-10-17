@@ -28,7 +28,9 @@ tooltip label {
 #memory,
 #cpu,
 #disk,
+/* >>> deepseek-css >>> */
 #custom-deepseek,
+/* <<< deepseek-css <<< */
 #custom-hyprsunset,
 #backlight,
 #temperature,
@@ -203,6 +205,7 @@ menuseparator {
     color: @Teal;
 }
 
+/* >>> deepseek-rules >>> */
 #custom-deepseek.offpeak {
     color: @Teal;
 }
@@ -211,6 +214,7 @@ menuseparator {
     color: @warning;
 }
 
+/* <<< deepseek-rules <<< */
 @keyframes blink-warning {
     0% {
         background-color: @warning;

@@ -25,10 +25,12 @@ link_file "$DOTFILES_DIR/bin/reload-waybar" "$HOME/.local/bin/reload-waybar"
 link_file "$DOTFILES_DIR/bin/screen-recorder" "$HOME/.local/bin/screen-recorder"
 link_file "$DOTFILES_DIR/bin/wofi-emoji" "$HOME/.local/bin/wofi-emoji"
 link_file "$DOTFILES_DIR/bin/wifi-menu" "$HOME/.local/bin/wifi-menu"
+link_file "$DOTFILES_DIR/bin/module" "$HOME/.local/bin/module"
 
 chmod +x \
   "$HOME/.local/bin/reload-swaync" \
   "$HOME/.local/bin/reload-waybar" \
   "$HOME/.local/bin/screen-recorder" \
   "$HOME/.local/bin/wofi-emoji" \
-  "$HOME/.local/bin/wifi-menu"
+  "$HOME/.local/bin/wifi-menu" \
+  "$HOME/.local/bin/module"

@@ -9,3 +9,10 @@
 *.log
 .DS_Store
 .playwright-mcp/
+
+# Estado de los extras (module install/uninstall)
+extras/*/.installed
+
+# Symlinks generados por extras/deepseek/install.sh dentro de config/waybar
+config/waybar/scripts/deepseek-peak.sh
+config/waybar/modules/custom-deepseek.jsonc
