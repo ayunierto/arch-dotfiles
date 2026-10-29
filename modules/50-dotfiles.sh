@@ -34,3 +34,7 @@ chmod +x \
   "$HOME/.local/bin/wofi-emoji" \
   "$HOME/.local/bin/wifi-menu" \
   "$HOME/.local/bin/module"
+
+# Los scripts de autostart se lanzan por ruta desde hyprland.lua (hl.exec_cmd),
+# así que necesitan el bit de ejecución en el repo.
+chmod +x "$DOTFILES_DIR"/config/hypr/scripts/autostart/*

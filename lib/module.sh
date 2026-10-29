@@ -17,6 +17,14 @@ module_block_installed() {
   [[ -f "$file" ]] && rg -q -F ">>> ${id} >>>" "$file"
 }
 
+# module_preserve_meta <original> <copia>
+#   Copia los permisos del original sobre la copia temporal. `mktemp` crea el
+#   archivo en 600 y el `mv` final reemplaza el original con esa copia, así que
+#   sin esto un `module install` pelaría el bit +x (rompió autostart/services).
+module_preserve_meta() {
+  chmod --reference="$1" "$2"
+}
+
 # module_block_add <archivo> <id> <ancla_regex> <bloque> [after|before]
 #   Inserta <bloque> (multi-línea) tras la primera línea que cumpla <ancla_regex>
 #   (o antes, con "before"). Muere si el archivo o el ancla no existen.
@@ -61,6 +69,7 @@ module_block_add() {
   fi
 
   rm -f "$blk"
+  module_preserve_meta "$file" "$tmp"
   mv "$tmp" "$file"
 }
 
@@ -92,5 +101,6 @@ module_block_del() {
     die "module_block_del: bloque '${id}' sin cerrar en $file"
   fi
 
+  module_preserve_meta "$file" "$tmp"
   mv "$tmp" "$file"
 }
