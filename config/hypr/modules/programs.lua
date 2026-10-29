@@ -11,6 +11,6 @@ return {
     terminal = "kitty",
     fileManager = "dolphin",
     menu = "wofi --show drun",
-    browser = "chromium",
+    browser = "google-chrome-stable",
     editor = "code",
 }
