@@ -44,3 +44,6 @@ export OPENAI_MODEL_NAME="gemini-autorotate"
 
 # Binarios locales en PATH
 export PATH="$HOME/.local/bin:$PATH"
+
+# opencode
+export PATH="$HOME/.opencode/bin:$PATH"
