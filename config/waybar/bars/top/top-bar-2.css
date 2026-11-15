@@ -28,12 +28,10 @@ tooltip label {
 #memory,
 #cpu,
 #disk,
-/* >>> deepseek-css >>> */
-#custom-deepseek,
-/* <<< deepseek-css <<< */
 #custom-hyprsunset,
 #backlight,
 #temperature,
+#mpd,
 #pulseaudio,
 #network,
 #custom-notifications,
@@ -197,6 +195,19 @@ menuseparator {
     color: @Teal;
 }
 
+/* Reproductor MPD (ncmpcpp) */
+#mpd {
+    color: @foreground;
+}
+
+#mpd.paused {
+    color: @Subtext0;
+}
+
+#mpd.disconnected {
+    color: @Red;
+}
+
 #custom-hyprsunset.warm {
     color: @Yellow;
 }
@@ -205,16 +216,6 @@ menuseparator {
     color: @Teal;
 }
 
-/* >>> deepseek-rules >>> */
-#custom-deepseek.offpeak {
-    color: @Teal;
-}
-
-#custom-deepseek.peak {
-    color: @warning;
-}
-
-/* <<< deepseek-rules <<< */
 @keyframes blink-warning {
     0% {
         background-color: @warning;

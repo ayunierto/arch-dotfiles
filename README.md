@@ -50,13 +50,13 @@ Es idempotente: los archivos existentes se respaldan como `<archivo>.bak.<epoch>
 ├── install.sh        # carga lib/ y ejecuta modules/ en orden
 ├── lib/              # helpers (pacman, AUR, symlinks, systemd, bloques de módulos, logs)
 ├── modules/          # pasos del instalador (10..90)
-├── config/           # gtk, hypr, kitty, opencode, swaync, swayosd, waybar, wofi
+├── config/           # gtk, hypr, kitty, mpd, ncmpcpp, opencode, swaync, swayosd, waybar, wofi
 ├── bin/              # module, wifi-menu, wofi-emoji, screen-recorder, reload-waybar, reload-swaync
 ├── docs/             # guías adicionales
 └── extras/           # extras opcionales (no los instala install.sh)
 ```
 
-`~/.zshrc`, `~/.aliases`, `~/.exports`, `~/.gitconfig`, los temas de opencode (`~/.config/opencode/themes`) y `~/.config/{gtk-3.0,gtk-4.0,hypr,kitty,swaync,swayosd,waybar,wofi}` son symlinks a este repo. Edita aquí, no las copias enlazadas.
+`~/.zshrc`, `~/.aliases`, `~/.exports`, `~/.gitconfig`, los temas de opencode (`~/.config/opencode/themes`) y `~/.config/{gtk-3.0,gtk-4.0,hypr,kitty,mpd,ncmpcpp,swaync,swayosd,waybar,wofi}` son symlinks a este repo. Edita aquí, no las copias enlazadas.
 
 ## Módulos del instalador
 
@@ -79,6 +79,7 @@ Explicaciones detalladas en páginas aparte:
 - **Sistema de temas** — cómo se definen los colores por capas (waybar/swaync/swayosd, apps GTK, opencode, kitty y hypr). Ver [`docs/THEMING.md`](docs/THEMING.md).
 - **Waybar** — barra activa, fuentes y módulos custom (hyprsunset; DeepSeek es un extra). Ver [`config/waybar/README.md`](config/waybar/README.md).
 - **Utilidades** — menú Wi-Fi, selector de emojis y grabador de pantalla. Ver [`docs/UTILITIES.md`](docs/UTILITIES.md).
+- **Música** — MPD + ncmpcpp + mpc, con módulo en Waybar y `SUPER + N`. Ver [`docs/MUSIC.md`](docs/MUSIC.md).
 - **Android SDK CLI** — Android SDK Command Line Tools para Expo / React Native. Ver [`docs/COMMAND_LINE_TOOLS.md`](docs/COMMAND_LINE_TOOLS.md).
 - **Thermal Guard** — ajuste automático de potencia en AMD Ryzen (extra opcional). Ver [`extras/thermal-guard/README.md`](extras/thermal-guard/README.md).
 - **DeepSeek** — indicador de tarifa peak/off-peak en waybar (extra opcional, `module install deepseek`). Ver [`extras/deepseek/README.md`](extras/deepseek/README.md).

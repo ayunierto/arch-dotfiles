@@ -20,3 +20,19 @@ Dos detalles que no son obvios:
 - El modo con micrófono carga un `module-null-sink` virtual más dos `module-loopback` (micrófono y monitor del sink por defecto) y graba `screen-recorder-mix.monitor`. Los IDs que devuelve `pactl load-module` se guardan y se descargan **por ID** al detener; nunca con `unload-module module-null-sink`, que también mataría sumideros virtuales ajenos. El null-sink se crea con `device.idle_timeout=0` para que no se suspenda en silencio y corte la pista de audio.
 
 Dependencias: `wf-recorder` y `libnotify` (`modules/10-system.sh`); `pactl` viene con `pipewire-pulse`.
+
+## Ajustes del Sistema (dot-config)
+
+Gestor centralizado de preferencias de usuario enlazado en `~/.local/bin/dot-config`. Se abre visualmente con `SUPER + ,` (`config/hypr/modules/keybinds.lua`) mediante un menú guiado en `wofi`, o directamente desde la terminal con comandos CLI.
+
+Mantiene como fuente única de verdad `config/settings.json` y sincroniza de forma idempotente:
+- **Inactividad**: Umbrales de `hypridle.conf` (bloqueo de pantalla, apagado DPMS de monitores y suspensión). Admite desactivación con `0`.
+- **Programas predeterminados**: Roles en `config/hypr/modules/programs.lua`, variables de entorno en `.exports` (`$EDITOR` y `$BROWSER`) y tipos MIME en el sistema (`xdg-settings` y `xdg-mime`).
+- **Atajos de usuario**: Asignaciones clave en `config/hypr/modules/user_keybinds.lua`.
+
+Comandos principales:
+- `dot-config list`: Muestra un resumen formateado de todos los ajustes actuales.
+- `dot-config get <sección.clave>`: Consulta un valor específico (ej. `dot-config get idle.lock_timeout`).
+- `dot-config set <sección.clave> <valor>`: Actualiza un valor, regenera los archivos y recarga los servicios (ej. `dot-config set idle.lock_timeout 15m`).
+- `dot-config apply`: Regenera todas las configuraciones derivadas y recarga Hyprland, `hypridle` y notificaciones.
+- `dot-config menu`: Lanza el menú interactivo con Wofi.

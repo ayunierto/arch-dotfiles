@@ -58,6 +58,15 @@ module uninstall deepseek  # revierte todo (idempotente)
 | Peak | Dom 20:00–23:00 · Lun–Jue 01:00–05:00 y 20:00–23:00 · Vie 01:00–05:00 |
 | Off-peak | Todo lo demás (incluye jueves/sábados completos y vie desde las 23:00) |
 
+## Módulo MPD (reproductor de música)
+
+Muestra el tema sonando en MPD (ncmpcpp) y permite controlarlo sin abrir la interfaz. No es un extra: va en el instalador porque forma parte de la config base.
+
+- `modules/mpd.jsonc` — módulo nativo `mpd` de Waybar, a la izquierda tras el disco para no comprimir los indicadores de la derecha. Formato `▶/⏸/⏹ nombre de archivo` (`{filename}`, porque la biblioteca actual no tiene tags), tooltip con tiempo, `max-length: 32`.
+- Clic izquierdo: abre `kitty --class ncmpcpp ncmpcpp`; clic derecho: `mpc toggle`; rueda: `mpc volume ±2`.
+- Estilos en `bars/top/top-bar-2.css` (`#mpd`, `#mpd.paused`, `#mpd.disconnected`).
+- Requiere `mpd` corriendo (`systemctl --user status mpd`). Ver [`docs/MUSIC.md`](../../docs/MUSIC.md).
+
 ## Módulo hyprsunset (luz cálida)
 
 Toggle y ajuste del filtro de luz cálida de Hyprland desde la barra: un clic lo activa/desactiva, la rueda sube/baja la temperatura en pasos de `500K` (menos Kelvin = más cálido) y el botón central vuelve al perfil horario (`config/hypr/hyprsunset.conf`).

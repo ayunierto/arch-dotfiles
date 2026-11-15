@@ -9,6 +9,8 @@
 *.log
 .DS_Store
 .playwright-mcp/
+__pycache__/
+*.pyc
 
 # Estado de los extras (module install/uninstall)
 extras/*/.installed

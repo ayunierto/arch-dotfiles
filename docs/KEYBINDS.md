@@ -11,7 +11,9 @@ Definidos en `config/hypr/modules/keybinds.lua` (modificador principal `local ma
 | `SUPER + B`                     | Navegador                                                       |
 | `SUPER + C`                     | Editor                                                          |
 | `SUPER + Z`                     | Zed                                                             |
+| `SUPER + N`                     | Reproductor de música (ncmpcpp/MPD)                             |
 | `SUPER + R`                     | Menú (wofi)                                                     |
+| `SUPER + ,`                     | Menú de Ajustes del Sistema (dot-config wofi)                   |
 | `SUPER + .`                     | Selector de emojis (wofi-emoji)                                 |
 | `SUPER + W`                     | Menú Wi-Fi (conectar redes vía nmcli)                           |
 | `SUPER + F5`                    | Re-scanear el menú Wi-Fi si está abierto                        |

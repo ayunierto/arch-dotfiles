@@ -1,0 +1,12 @@
+[Unit]
+Description=Night Guard: aviso a las 22:50 y 22:58
+
+[Timer]
+OnCalendar=*-*-* 22:50:00
+OnCalendar=*-*-* 22:58:00
+AccuracySec=1s
+Persistent=false
+Unit=night-guard-warn.service
+
+[Install]
+WantedBy=timers.target

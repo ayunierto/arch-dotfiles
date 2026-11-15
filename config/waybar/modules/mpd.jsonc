@@ -1,0 +1,23 @@
+{
+  "mpd": {
+    "server": "127.0.0.1",
+    "port": 6600,
+    // La biblioteca actual no tiene tags (solo nombre de archivo), por eso el
+    // formato usa {filename}. Con música etiquetada, cambia a {title}.
+    "format": "{stateIcon} {filename}",
+    "format-paused": "{stateIcon} {filename}",
+    "format-stopped": "⏹ MPD",
+    "format-disconnected": "󰝛 MPD",
+    "state-icons": {
+      "playing": "▶",
+      "paused": "⏸",
+    },
+    "tooltip-format": "{filename}\n{elapsedTime:%M:%S}/{totalTime:%M:%S}",
+    "tooltip-format-disconnected": "MPD desconectado (systemctl --user status mpd)",
+    "max-length": 32,
+    "on-click": "kitty --class ncmpcpp ncmpcpp",
+    "on-click-right": "mpc --host=127.0.0.1 toggle",
+    "on-scroll-up": "mpc --host=127.0.0.1 volume +2",
+    "on-scroll-down": "mpc --host=127.0.0.1 volume -2",
+  },
+}

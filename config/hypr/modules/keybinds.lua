@@ -6,26 +6,51 @@
 
 local mainMod = "SUPER" -- Sets "Windows" key as main modifier
 local programs = require("modules/programs")
+local userBinds = require("modules/user_keybinds")
 
 -- OJO: los modificadores deben ir SIEMPRE primero en la lista (`SUPER + SHIFT + 1`).
 -- Una tecla sin modificador se escribe SIN coma inicial: `hl.bind("XF86AudioMute", ...)`,
 -- porque `", XF86AudioMute"` no parsea (el parser de keysym no lo reconoce).
 
--- Example binds, see https://wiki.hypr.land/Configuring/Basics/Binds/ for more
-hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd(programs.terminal))
+-- Atajos de usuario configurables (gestionados por `dot-config`)
+if userBinds.terminal and userBinds.terminal ~= "" then
+    hl.bind(userBinds.terminal, hl.dsp.exec_cmd(programs.terminal))
+end
+if userBinds.fileManager and userBinds.fileManager ~= "" then
+    hl.bind(userBinds.fileManager, hl.dsp.exec_cmd(programs.fileManager))
+end
+if userBinds.browser and userBinds.browser ~= "" then
+    hl.bind(userBinds.browser, hl.dsp.exec_cmd(programs.browser))
+end
+if userBinds.editor and userBinds.editor ~= "" then
+    hl.bind(userBinds.editor, hl.dsp.exec_cmd(programs.editor))
+end
+if userBinds.menu and userBinds.menu ~= "" then
+    hl.bind(userBinds.menu, hl.dsp.exec_cmd(programs.menu))
+end
+if userBinds.lock and userBinds.lock ~= "" then
+    hl.bind(userBinds.lock, hl.dsp.exec_cmd("hyprlock"))
+end
+if userBinds.dpms_toggle and userBinds.dpms_toggle ~= "" then
+    hl.bind(userBinds.dpms_toggle, hl.dsp.dpms({ action = "toggle" })) -- Apaga/enciende la pantalla
+end
+if userBinds.screenshot and userBinds.screenshot ~= "" then
+    hl.bind(userBinds.screenshot, hl.dsp.exec_cmd([[grim -g "$(slurp)" - | tee ~/Pictures/screenshot_$(date +%Y%m%d_%H%M%S).png | wl-copy && notify-send "Screenshot taken" || notify-send "Screenshot cancelled"]]))
+end
+if userBinds.settings and userBinds.settings ~= "" then
+    hl.bind(userBinds.settings, hl.dsp.exec_cmd("~/.local/bin/dot-config menu"))
+end
+
 -- `killactive` en hyprlang = cierre *amable* (envía el evento de cierre), NO es
 -- `hl.dsp.window.kill()`: ese hace SIGKILL al proceso.
 hl.bind(mainMod .. " + Q", hl.dsp.window.close())
 -- Fallback: con config Lua, `hyprctl dispatch exit` ya no vale; se despacha
 -- `hl.dsp.exit()` (hyprctl lo envuelve como `hl.dispatch(...)`).
 hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
-hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(programs.fileManager))
-hl.bind(mainMod .. " + B", hl.dsp.exec_cmd(programs.browser))
-hl.bind(mainMod .. " + C", hl.dsp.exec_cmd(programs.editor))
 
 hl.bind(mainMod .. " + Z", hl.dsp.exec_cmd("zed"))
+hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("kitty --class ncmpcpp ncmpcpp")) -- Reproductor MPD (ncmpcpp)
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
-hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(programs.menu))
 hl.bind(mainMod .. " + PERIOD", hl.dsp.exec_cmd("~/.local/bin/wofi-emoji")) -- Emojis con SUPER + .
 hl.bind(mainMod .. " + W", hl.dsp.exec_cmd("~/.local/bin/wifi-menu")) -- Menú Wi-Fi con SUPER + W
 hl.bind(mainMod .. " + F5", hl.dsp.exec_cmd("pkill -USR1 -f '^bash .*wifi-menu$'")) -- Re-scanear menú Wi-Fi abierto
@@ -33,10 +58,6 @@ hl.bind(mainMod .. " + P", hl.dsp.window.pseudo()) -- dwindle
 -- hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit")) -- dwindle (deprecated)
 -- El toggle es el default: no hace falta pasar action.
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen())
-
--- Screen lock bind
-hl.bind(mainMod .. " + F6", hl.dsp.exec_cmd("hyprlock"))
-hl.bind(mainMod .. " + SHIFT + F6", hl.dsp.dpms({ action = "toggle" })) -- Apaga/enciende la pantalla
 
 -- Silenciar audio con SUPER + F10
 hl.bind(mainMod .. " + F10", hl.dsp.exec_cmd("swayosd-client --output-volume mute-toggle"))

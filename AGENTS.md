@@ -14,7 +14,7 @@ Dotfiles personales de Arch Linux + un instalador bash modular. Sin código de a
 
 - Toda la salida de scripts, comentarios y docs está en **español** - mantén eso al añadir mensajes.
 - Todo es idempotente/re-ejecutable; ejecutar `./install.sh` necesita `sudo` (pacman) y solo funciona en Arch.
-- El repo es la fuente de verdad: `~/.zshrc`, `~/.aliases`, `~/.exports`, `~/.gitconfig`, las reglas globales del agente (`~/.config/opencode/AGENTS.md`), los temas de opencode (`~/.config/opencode/themes`) y todo lo de `~/.config/{gtk-3.0,gtk-4.0,hypr,kitty,swaync,swayosd,waybar,wofi}` son symlinks hacia este repo. Edita los archivos aquí, no las copias enlazadas.
+- El repo es la fuente de verdad: `~/.zshrc`, `~/.aliases`, `~/.exports`, `~/.gitconfig`, las reglas globales del agente (`~/.config/opencode/AGENTS.md`), los temas de opencode (`~/.config/opencode/themes`) y todo lo de `~/.config/{gtk-3.0,gtk-4.0,hypr,kitty,mpd,ncmpcpp,swaync,swayosd,waybar,wofi}` son symlinks hacia este repo. Edita los archivos aquí, no las copias enlazadas.
 - Los respaldos generados (`*.bak`, `*.bak.*`, `*.orig`) están en `.gitignore`; no los versiones.
 
 ## Trampas
@@ -26,6 +26,8 @@ Dotfiles personales de Arch Linux + un instalador bash modular. Sin código de a
 - Thermal Guard vive en `extras/thermal-guard/` (`install.sh`, `thermal-guard.sh`, `thermal-guard.service`, `README.md`) y es opcional: requiere AMD Ryzen. Crea un drop-in NOPASSWD en `/etc/sudoers.d/90-ryzenadj` y un servicio systemd de usuario. Resuelve `ryzenadj` con `command -v` (`$RYZENADJ_BIN`); no asumas `/usr/bin/ryzenadj`. El paquete `ryzenadj` sí se instala desde `modules/20-aur.sh` porque los aliases `set-power-*` de `.zshrc` lo usan.
 - NVM: el instalador reutiliza `~/.config/nvm` o `~/.nvm` (el que exista) con `PROFILE=/dev/null`; `.zshrc` carga el que esté presente.
 - `bin/screen-recorder` llama a `wf-recorder` **siempre con `--audio-backend=pulse`**: con el `auto` por defecto, wf-recorder 0.6 no crea lector de audio y graba en silencio sin avisar; y el backend `pipewire` compara contra el `node.name` nativo, donde `algo.monitor` no existe (los nombres de `pactl` solo valen con `pulse`). En modo `mic` carga un `module-null-sink` + 2 `module-loopback` y guarda en `$XDG_RUNTIME_DIR` los IDs que devuelve `pactl load-module` para descargarlos **por ID**: nunca uses `pactl unload-module module-null-sink`, que también mataría sumideros virtuales ajenos (p. ej. el sink de EasyEffects). Para detener usa `SIGINT` (el que cierra el mp4 y escribe el índice) y borra el estado solo cuando el proceso ya ha salido.
+
+- Reproductor de música: `config/mpd/mpd.conf` se enlaza con todo el directorio `~/.config/mpd`, y por eso la base de datos, estado y playlists se escriben fuera del repo (`~/.cache/mpd`, `~/.local/share/mpd`); no muevas esas rutas dentro de `~/.config/mpd` o `git status` se ensuciará. MPD solo expande `~`, `$HOME`, `$XDG_CONFIG_HOME`, `$XDG_MUSIC_DIR`, `$XDG_CACHE_HOME` y `$XDG_RUNTIME_DIR` (**no** `$XDG_DATA_HOME`). El visualizador de ncmpcpp va desactivado a propósito: la salida `fifo` bloquea la reproducción si se cierra ncmpcpp mientras suena música. `.exports` fija `MPD_HOST=127.0.0.1` porque `localhost` puede resolver a `::1` y MPD solo escucha IPv4.
 
 ## Sistema Notion (productividad)
 

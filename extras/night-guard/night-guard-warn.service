@@ -1,0 +1,6 @@
+[Unit]
+Description=Night Guard: aviso previo al apagado de las 23:00
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/night-guard-warn.sh

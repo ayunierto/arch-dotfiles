@@ -1,2 +1,6 @@
-export EDITOR=code
+export BROWSER="google-chrome-stable"
+export EDITOR="code"
 export PATH="$HOME/.local/bin:$PATH"
+
+# MPD solo escucha en IPv4; evita que mpc intente ::1 con "localhost".
+export MPD_HOST="127.0.0.1"

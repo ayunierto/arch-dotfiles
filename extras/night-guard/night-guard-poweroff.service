@@ -1,0 +1,6 @@
+[Unit]
+Description=Night Guard: apagado programado a las 23:00
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl --no-block poweroff

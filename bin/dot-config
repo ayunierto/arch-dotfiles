@@ -1,0 +1,728 @@
+#!/usr/bin/env python3
+"""
+dot-config: Gestor y sincronizador de Ajustes de Usuario para dotfiles.
+Controla inactividad (hypridle), programas predeterminados, variables de entorno y atajos de Hyprland.
+"""
+
+import argparse
+import glob
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+DOTFILES_DIR = SCRIPT_DIR.parent
+SETTINGS_FILE = DOTFILES_DIR / "config" / "settings.json"
+
+DEFAULT_SETTINGS = {
+    "idle": {
+        "lock_timeout": 600,
+        "dpms_timeout": 900,
+        "suspend_timeout": 1200,
+    },
+    "programs": {
+        "terminal": "kitty",
+        "browser": "google-chrome-stable",
+        "editor": "code",
+        "fileManager": "dolphin",
+        "menu": "wofi --show drun",
+    },
+    "keybinds": {
+        "terminal": "SUPER + Return",
+        "browser": "SUPER + B",
+        "editor": "SUPER + C",
+        "fileManager": "SUPER + E",
+        "menu": "SUPER + R",
+        "lock": "SUPER + F6",
+        "dpms_toggle": "SUPER + SHIFT + F6",
+        "screenshot": "SUPER + SHIFT + S",
+        "settings": "SUPER + comma",
+    },
+}
+
+
+def load_settings() -> dict:
+    if not SETTINGS_FILE.exists():
+        save_settings(DEFAULT_SETTINGS)
+        return json.loads(json.dumps(DEFAULT_SETTINGS))
+    try:
+        with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        # Asegurar claves mínimas
+        for section, values in DEFAULT_SETTINGS.items():
+            if section not in data or not isinstance(data[section], dict):
+                data[section] = {}
+            for k, v in values.items():
+                if k not in data[section]:
+                    data[section][k] = v
+        return data
+    except Exception as e:
+        print(f"Error cargando {SETTINGS_FILE}: {e}", file=sys.stderr)
+        return json.loads(json.dumps(DEFAULT_SETTINGS))
+
+
+def save_settings(data: dict):
+    SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    temp_file = SETTINGS_FILE.with_suffix(".tmp")
+    with open(temp_file, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    temp_file.replace(SETTINGS_FILE)
+
+
+def parse_timeout(val) -> int:
+    if isinstance(val, (int, float)):
+        return max(0, int(val))
+    s = str(val).strip().lower()
+    if s in ("0", "disable", "disabled", "off", "none", "nunca", "desactivado", "desactivar"):
+        return 0
+    if s.endswith("m") or s.endswith("min") or s.endswith("mins") or s.endswith("minutos"):
+        digits = "".join(c for c in s if c.isdigit() or c == ".")
+        return int(float(digits) * 60)
+    if s.endswith("h") or s.endswith("hora") or s.endswith("horas"):
+        digits = "".join(c for c in s if c.isdigit() or c == ".")
+        return int(float(digits) * 3600)
+    if s.endswith("s") or s.endswith("seg") or s.endswith("segundos"):
+        digits = "".join(c for c in s if c.isdigit() or c == ".")
+        return int(float(digits))
+    try:
+        return max(0, int(float(s)))
+    except ValueError:
+        raise ValueError(f"Formato de tiempo inválido: '{val}' (ejemplos válidos: '10m', '600s', '0')")
+
+
+def format_timeout(seconds: int) -> str:
+    if seconds <= 0:
+        return "Desactivado (0s)"
+    if seconds % 3600 == 0:
+        return f"{seconds // 3600}h ({seconds}s)"
+    if seconds % 60 == 0:
+        return f"{seconds // 60}m ({seconds}s)"
+    return f"{seconds}s"
+
+
+def scan_desktop_apps() -> dict:
+    apps = {}
+    search_dirs = [
+        Path("/usr/share/applications"),
+        Path(os.path.expanduser("~/.local/share/applications")),
+    ]
+    for directory in search_dirs:
+        if not directory.exists():
+            continue
+        for p in directory.glob("*.desktop"):
+            name = ""
+            exec_bin = ""
+            categories = ""
+            try:
+                with open(p, "r", encoding="utf-8", errors="ignore") as f:
+                    for line in f:
+                        if line.startswith("Name=") and not name:
+                            name = line.strip().split("=", 1)[1]
+                        elif line.startswith("Exec=") and not exec_bin:
+                            raw = line.strip().split("=", 1)[1]
+                            raw_bin = re.split(r"\s+", raw)[0]
+                            exec_bin = Path(raw_bin).name
+                        elif line.startswith("Categories="):
+                            categories = line.strip().split("=", 1)[1]
+            except Exception:
+                continue
+
+            if exec_bin:
+                apps[p.name] = {
+                    "name": name or p.stem,
+                    "exec": exec_bin,
+                    "categories": categories,
+                    "desktop_file": p.name,
+                }
+    return apps
+
+
+def find_desktop_for_command(command: str, apps: dict) -> str:
+    if not command:
+        return ""
+    binary = command.strip().split()[0]
+    binary_name = Path(binary).name
+
+    # 1. Búsqueda directa por ejecutable
+    for desktop, info in apps.items():
+        if info["exec"] == binary_name and not desktop.endswith("UrlHandler.desktop"):
+            return desktop
+
+    # 2. Búsqueda por prefijo / nombre
+    for desktop, info in apps.items():
+        if binary_name in desktop.lower():
+            return desktop
+
+    return ""
+
+
+def apply_settings(settings: dict, reload: bool = True):
+    idle = settings.get("idle", {})
+    programs = settings.get("programs", {})
+    keybinds = settings.get("keybinds", {})
+
+    # 1. Generar hypridle.conf
+    hypridle_conf = DOTFILES_DIR / "config" / "hypr" / "hypridle.conf"
+    hypridle_lines = [
+        "# Archivo generado automáticamente por `dot-config`.",
+        "# Edita en `config/settings.json` o usa `dot-config set idle.<fase> <tiempo>`.",
+        "",
+        "general {",
+        "    ignore_dbus_inhibit = false",
+        "    after_sleep_cmd = hyprctl dispatch 'hl.dsp.dpms({action=\"on\"})'",
+        "}",
+        "",
+    ]
+
+    lock_t = idle.get("lock_timeout", 600)
+    if lock_t > 0:
+        hypridle_lines.extend([
+            "# Screenlock",
+            "listener {",
+            f"    timeout = {lock_t}",
+            "    on-timeout = pidof hyprlock || hyprlock",
+            '    on-resume = notify-send "Welcome back to your desktop!"',
+            "}",
+            "",
+        ])
+
+    dpms_t = idle.get("dpms_timeout", 900)
+    if dpms_t > 0:
+        hypridle_lines.extend([
+            "# Apagar la pantalla (DPMS)",
+            "# OJO: `hyprctl dispatch dpms off` es hyprlang y falla en Lua.",
+            "# Se usa la expresión Lua requerida por hyprland.lua:",
+            "listener {",
+            f"    timeout = {dpms_t}",
+            "    on-timeout = hyprctl dispatch 'hl.dsp.dpms({action=\"off\"})'",
+            "    on-resume = hyprctl dispatch 'hl.dsp.dpms({action=\"on\"})'",
+            "}",
+            "",
+        ])
+
+    suspend_t = idle.get("suspend_timeout", 1200)
+    if suspend_t > 0:
+        hypridle_lines.extend([
+            "# Suspend",
+            "listener {",
+            f"    timeout = {suspend_t}",
+            "    on-timeout = systemctl suspend",
+            '    on-resume = notify-send "Welcome back to your desktop!"',
+            "}",
+            "",
+        ])
+
+    hypridle_conf.parent.mkdir(parents=True, exist_ok=True)
+    with open(hypridle_conf, "w", encoding="utf-8") as f:
+        f.write("\n".join(hypridle_lines))
+
+    # 2. Generar programs.lua
+    programs_lua = DOTFILES_DIR / "config" / "hypr" / "modules" / "programs.lua"
+    programs_content = f"""-------------------
+--- MY PROGRAMS ---
+-------------------
+
+-- Archivo generado automáticamente por `dot-config`.
+-- Edita en `config/settings.json` o usa `dot-config set programs.<rol> "<comando>"`.
+
+return {{
+    terminal = "{programs.get('terminal', 'kitty')}",
+    fileManager = "{programs.get('fileManager', 'dolphin')}",
+    menu = "{programs.get('menu', 'wofi --show drun')}",
+    browser = "{programs.get('browser', 'google-chrome-stable')}",
+    editor = "{programs.get('editor', 'code')}",
+}}
+"""
+    programs_lua.parent.mkdir(parents=True, exist_ok=True)
+    with open(programs_lua, "w", encoding="utf-8") as f:
+        f.write(programs_content)
+
+    # 3. Generar user_keybinds.lua
+    user_keybinds_lua = DOTFILES_DIR / "config" / "hypr" / "modules" / "user_keybinds.lua"
+    keybinds_content = f"""------------------------
+--- USER KEYBINDINGS ---
+------------------------
+
+-- Archivo generado automáticamente por `dot-config`.
+-- Edita en `config/settings.json` o usa `dot-config set keybinds.<accion> "<teclas>"`.
+
+return {{
+    terminal = "{keybinds.get('terminal', 'SUPER + Return')}",
+    browser = "{keybinds.get('browser', 'SUPER + B')}",
+    editor = "{keybinds.get('editor', 'SUPER + C')}",
+    fileManager = "{keybinds.get('fileManager', 'SUPER + E')}",
+    menu = "{keybinds.get('menu', 'SUPER + R')}",
+    lock = "{keybinds.get('lock', 'SUPER + F6')}",
+    dpms_toggle = "{keybinds.get('dpms_toggle', 'SUPER + SHIFT + F6')}",
+    screenshot = "{keybinds.get('screenshot', 'SUPER + SHIFT + S')}",
+    settings = "{keybinds.get('settings', 'SUPER + comma')}",
+}}
+"""
+    user_keybinds_lua.parent.mkdir(parents=True, exist_ok=True)
+    with open(user_keybinds_lua, "w", encoding="utf-8") as f:
+        f.write(keybinds_content)
+
+    # 4. Sincronizar variables en .exports
+    exports_file = DOTFILES_DIR / ".exports"
+    editor_cmd = programs.get("editor", "code")
+    browser_cmd = programs.get("browser", "google-chrome-stable")
+
+    if exports_file.exists():
+        with open(exports_file, "r", encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    else:
+        lines = []
+
+    new_lines = []
+    has_editor = False
+    has_browser = False
+    for line in lines:
+        if line.startswith("export EDITOR="):
+            new_lines.append(f'export EDITOR="{editor_cmd}"')
+            has_editor = True
+        elif line.startswith("export BROWSER="):
+            new_lines.append(f'export BROWSER="{browser_cmd}"')
+            has_browser = True
+        else:
+            new_lines.append(line)
+
+    if not has_browser:
+        new_lines.insert(0, f'export BROWSER="{browser_cmd}"')
+    if not has_editor:
+        new_lines.insert(0, f'export EDITOR="{editor_cmd}"')
+
+    with open(exports_file, "w", encoding="utf-8") as f:
+        f.write("\n".join(new_lines) + "\n")
+
+    # 5. Sincronizar asociaciones XDG (MIME)
+    apps = scan_desktop_apps()
+    browser_desktop = find_desktop_for_command(browser_cmd, apps)
+    if browser_desktop:
+        subprocess.run(["xdg-settings", "set", "default-web-browser", browser_desktop], capture_output=True)
+        subprocess.run(
+            ["xdg-mime", "default", browser_desktop, "x-scheme-handler/http", "x-scheme-handler/https", "text/html"],
+            capture_output=True,
+        )
+
+    editor_desktop = find_desktop_for_command(editor_cmd, apps)
+    if editor_desktop:
+        subprocess.run(["xdg-mime", "default", editor_desktop, "text/plain"], capture_output=True)
+
+    fm_desktop = find_desktop_for_command(programs.get("fileManager", "dolphin"), apps)
+    if fm_desktop:
+        subprocess.run(["xdg-mime", "default", fm_desktop, "inode/directory"], capture_output=True)
+
+    # 6. Recargar servicios si se solicita
+    if reload:
+        # Hyprland
+        subprocess.run(["hyprctl", "reload"], capture_output=True)
+
+        # hypridle: no tiene recarga por señal, se reinicia si está corriendo
+        idle_proc = subprocess.run(["pgrep", "-x", "hypridle"], capture_output=True)
+        if idle_proc.returncode == 0:
+            subprocess.run(["pkill", "-x", "hypridle"], capture_output=True)
+            subprocess.Popen(["hypridle"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+        # Notificación en pantalla
+        if shutil.which("notify-send"):
+            subprocess.run(["notify-send", "Dotfiles", "Ajustes de sistema sincronizados y aplicados"], capture_output=True)
+
+
+def cmd_list(settings: dict):
+    idle = settings.get("idle", {})
+    progs = settings.get("programs", {})
+    binds = settings.get("keybinds", {})
+
+    print("=" * 60)
+    print("                 AJUSTES DE USUARIO")
+    print("=" * 60)
+    print("⏱️  TEMPORIZADORES DE INACTIVIDAD (hypridle)")
+    print(f"  • Bloqueo de pantalla:   {format_timeout(idle.get('lock_timeout', 600))}")
+    print(f"  • Apagado monitor DPMS:  {format_timeout(idle.get('dpms_timeout', 900))}")
+    print(f"  • Suspensión sistema:    {format_timeout(idle.get('suspend_timeout', 1200))}")
+    print()
+    print("🚀 PROGRAMAS PREDETERMINADOS")
+    print(f"  • Terminal:              {progs.get('terminal', 'kitty')}")
+    print(f"  • Navegador web:         {progs.get('browser', 'google-chrome-stable')}")
+    print(f"  • Editor de código:      {progs.get('editor', 'code')}")
+    print(f"  • Gestor de archivos:    {progs.get('fileManager', 'dolphin')}")
+    print(f"  • Menú de aplicaciones:  {progs.get('menu', 'wofi --show drun')}")
+    print()
+    print("⌨️  ATAJOS DE USUARIO (Hyprland)")
+    print(f"  • Terminal:              {binds.get('terminal', 'SUPER + Return')}")
+    print(f"  • Navegador web:         {binds.get('browser', 'SUPER + B')}")
+    print(f"  • Editor de código:      {binds.get('editor', 'SUPER + C')}")
+    print(f"  • Gestor de archivos:    {binds.get('fileManager', 'SUPER + E')}")
+    print(f"  • Menú de aplicaciones:  {binds.get('menu', 'SUPER + R')}")
+    print(f"  • Bloqueo de pantalla:   {binds.get('lock', 'SUPER + F6')}")
+    print(f"  • Toggle pantalla DPMS:  {binds.get('dpms_toggle', 'SUPER + SHIFT + F6')}")
+    print(f"  • Captura de pantalla:   {binds.get('screenshot', 'SUPER + SHIFT + S')}")
+    print(f"  • Menú de Ajustes:       {binds.get('settings', 'SUPER + comma')}")
+    print("=" * 60)
+
+
+def cmd_get(settings: dict, key_path: str):
+    parts = key_path.split(".", 1)
+    if len(parts) == 1:
+        if parts[0] in settings:
+            print(json.dumps(settings[parts[0]], indent=2))
+            return
+    elif len(parts) == 2:
+        sec, key = parts
+        if sec in settings and key in settings[sec]:
+            print(settings[sec][key])
+            return
+    print(f"Clave no encontrada: '{key_path}'", file=sys.stderr)
+    sys.exit(1)
+
+
+def cmd_set(settings: dict, key_path: str, val_str: str, no_apply: bool = False):
+    parts = key_path.split(".", 1)
+    if len(parts) != 2:
+        print("El formato de clave debe ser sección.propiedad (ej. idle.lock_timeout o programs.browser)", file=sys.stderr)
+        sys.exit(1)
+
+    sec, key = parts
+    if sec not in settings:
+        settings[sec] = {}
+
+    if sec == "idle":
+        try:
+            val = parse_timeout(val_str)
+        except ValueError as e:
+            print(str(e), file=sys.stderr)
+            sys.exit(1)
+        settings[sec][key] = val
+    else:
+        settings[sec][key] = val_str.strip()
+
+    save_settings(settings)
+    print(f"✓ Guardado: {sec}.{key} = {settings[sec][key]}")
+
+    if not no_apply:
+        apply_settings(settings, reload=True)
+        print("✓ Configuraciones aplicadas y servicios recargados.")
+
+
+# --- Menú Wofi Interactivo ---
+
+def run_wofi(prompt: str, options: list) -> str:
+    if not shutil.which("wofi"):
+        print("Error: 'wofi' no está instalado o no se encuentra en PATH.", file=sys.stderr)
+        return ""
+    proc = subprocess.run(
+        ["wofi", "-d", "-p", prompt, "-i"],
+        input="\n".join(options),
+        text=True,
+        capture_output=True,
+    )
+    if proc.returncode != 0:
+        return ""
+    return proc.stdout.strip()
+
+
+def prompt_wofi_input(prompt: str) -> str:
+    # Para capturar texto libre en Wofi
+    proc = subprocess.run(
+        ["wofi", "-d", "-p", prompt, "-i"],
+        input="",
+        text=True,
+        capture_output=True,
+    )
+    if proc.returncode != 0:
+        return ""
+    return proc.stdout.strip()
+
+
+def menu_idle(settings: dict):
+    while True:
+        idle = settings.get("idle", {})
+        lock_t = idle.get("lock_timeout", 600)
+        dpms_t = idle.get("dpms_timeout", 900)
+        susp_t = idle.get("suspend_timeout", 1200)
+
+        options = [
+            f"🔒 Tiempo de bloqueo: {format_timeout(lock_t)}",
+            f"📺 Apagado de pantalla (DPMS): {format_timeout(dpms_t)}",
+            f"💤 Suspensión del sistema: {format_timeout(susp_t)}",
+            "⬅️ Volver al menú principal",
+        ]
+        choice = run_wofi("Temporizadores de Inactividad", options)
+        if not choice or choice.startswith("⬅️"):
+            break
+
+        if choice.startswith("🔒"):
+            target_key = "lock_timeout"
+            name = "Bloqueo"
+        elif choice.startswith("📺"):
+            target_key = "dpms_timeout"
+            name = "Apagado de Pantalla"
+        elif choice.startswith("💤"):
+            target_key = "suspend_timeout"
+            name = "Suspensión"
+        else:
+            continue
+
+        presets = [
+            "5 minutos (300s)",
+            "10 minutos (600s)",
+            "15 minutos (900s)",
+            "20 minutos (1200s)",
+            "30 minutos (1800s)",
+            "1 hora (3600s)",
+            "🚫 Desactivar (0s)",
+            "✏️ Personalizado (escribir minutos o segundos)",
+            "⬅️ Cancelar",
+        ]
+        sub_choice = run_wofi(f"Seleccionar {name}", presets)
+        if not sub_choice or sub_choice.startswith("⬅️"):
+            continue
+
+        if sub_choice.startswith("✏️"):
+            custom = prompt_wofi_input(f"Introduce tiempo para {name} (ej. 12m, 400s o 0):")
+            if not custom:
+                continue
+            try:
+                sec_val = parse_timeout(custom)
+            except ValueError:
+                continue
+        elif "🚫" in sub_choice:
+            sec_val = 0
+        else:
+            # Extraer segundos dentro del paréntesis: (300s)
+            match = re.search(r"\((\d+)s\)", sub_choice)
+            if match:
+                sec_val = int(match.group(1))
+            else:
+                continue
+
+        settings["idle"][target_key] = sec_val
+        save_settings(settings)
+        apply_settings(settings, reload=True)
+
+
+def menu_programs(settings: dict):
+    apps = scan_desktop_apps()
+
+    # Filtros de aplicaciones comunes según rol
+    role_specs = {
+        "browser": {
+            "title": "Navegador Web",
+            "key": "browser",
+            "check": lambda info: "WebBrowser" in info["categories"] or "chrome" in info["exec"] or "firefox" in info["exec"],
+        },
+        "editor": {
+            "title": "Editor de Código",
+            "key": "editor",
+            "check": lambda info: "TextEditor" in info["categories"] or "Development" in info["categories"] or info["exec"] in ("code", "zed", "nvim", "vim"),
+        },
+        "terminal": {
+            "title": "Terminal",
+            "key": "terminal",
+            "check": lambda info: "TerminalEmulator" in info["categories"] or info["exec"] in ("kitty", "alacritty", "foot", "ghostty"),
+        },
+        "fileManager": {
+            "title": "Gestor de Archivos",
+            "key": "fileManager",
+            "check": lambda info: "FileManager" in info["categories"] or info["exec"] in ("dolphin", "thunar", "nautilus", "nemo"),
+        },
+        "menu": {
+            "title": "Lanzador / Menú",
+            "key": "menu",
+            "check": lambda info: False,
+        },
+    }
+
+    while True:
+        progs = settings.get("programs", {})
+        options = [
+            f"🌐 Navegador web: {progs.get('browser', '')}",
+            f"📝 Editor de código: {progs.get('editor', '')}",
+            f"💻 Terminal: {progs.get('terminal', '')}",
+            f"📁 Gestor de archivos: {progs.get('fileManager', '')}",
+            f"🔍 Menú de aplicaciones: {progs.get('menu', '')}",
+            "⬅️ Volver al menú principal",
+        ]
+        choice = run_wofi("Programas Predeterminados", options)
+        if not choice or choice.startswith("⬅️"):
+            break
+
+        role_key = None
+        if choice.startswith("🌐"):
+            role_key = "browser"
+        elif choice.startswith("📝"):
+            role_key = "editor"
+        elif choice.startswith("💻"):
+            role_key = "terminal"
+        elif choice.startswith("📁"):
+            role_key = "fileManager"
+        elif choice.startswith("🔍"):
+            role_key = "menu"
+
+        if not role_key:
+            continue
+
+        spec = role_specs[role_key]
+        detected = []
+        seen_exec = set()
+        for d_file, info in sorted(apps.items(), key=lambda x: x[1]["name"]):
+            if spec["check"](info):
+                exec_cmd = info["exec"]
+                if exec_cmd not in seen_exec:
+                    seen_exec.add(exec_cmd)
+                    detected.append(f"{info['name']} [{exec_cmd}]")
+
+        sub_options = detected + [
+            "✏️ Personalizado (escribir comando libre)",
+            "⬅️ Cancelar",
+        ]
+        sub_choice = run_wofi(f"Seleccionar {spec['title']}", sub_options)
+        if not sub_choice or sub_choice.startswith("⬅️"):
+            continue
+
+        if sub_choice.startswith("✏️"):
+            cmd = prompt_wofi_input(f"Comando para {spec['title']}:")
+            if not cmd:
+                continue
+            final_cmd = cmd.strip()
+        else:
+            match = re.search(r"\[(.*?)\]", sub_choice)
+            if match:
+                final_cmd = match.group(1)
+            else:
+                continue
+
+        settings["programs"][role_key] = final_cmd
+        save_settings(settings)
+        apply_settings(settings, reload=True)
+
+
+def menu_keybinds(settings: dict):
+    bind_names = {
+        "terminal": ("💻 Terminal", "terminal"),
+        "browser": ("🌐 Navegador", "browser"),
+        "editor": ("📝 Editor", "editor"),
+        "fileManager": ("📁 Gestor de archivos", "fileManager"),
+        "menu": ("🔍 Menú de aplicaciones", "menu"),
+        "lock": ("🔒 Bloquear pantalla", "lock"),
+        "dpms_toggle": ("📺 Toggle pantalla DPMS", "dpms_toggle"),
+        "screenshot": ("📸 Captura de pantalla", "screenshot"),
+        "settings": ("⚙️ Menú de Ajustes", "settings"),
+    }
+
+    while True:
+        binds = settings.get("keybinds", {})
+        options = []
+        key_list = []
+        for k, (label, _) in bind_names.items():
+            options.append(f"{label}: {binds.get(k, '')}")
+            key_list.append(k)
+        options.append("⬅️ Volver al menú principal")
+
+        choice = run_wofi("Atajos de Teclado", options)
+        if not choice or choice.startswith("⬅️"):
+            break
+
+        selected_key = None
+        for k in key_list:
+            label, _ = bind_names[k]
+            if choice.startswith(label):
+                selected_key = k
+                break
+
+        if not selected_key:
+            continue
+
+        label, _ = bind_names[selected_key]
+        current_val = binds.get(selected_key, "")
+        new_bind = prompt_wofi_input(f"Atajo para {label} (actual: {current_val}):")
+        if not new_bind:
+            continue
+
+        settings["keybinds"][selected_key] = new_bind.strip()
+        save_settings(settings)
+        apply_settings(settings, reload=True)
+
+
+def cmd_menu(settings: dict):
+    while True:
+        main_options = [
+            "⏱️ Inactividad (Bloqueo, Pantalla, Suspensión)",
+            "🚀 Programas predeterminados",
+            "⌨️ Atajos de teclado",
+            "🔄 Sincronizar y recargar servicios",
+            "❌ Salir",
+        ]
+        choice = run_wofi("Ajustes del Sistema", main_options)
+        if not choice or choice.startswith("❌"):
+            break
+
+        if choice.startswith("⏱️"):
+            menu_idle(settings)
+        elif choice.startswith("🚀"):
+            menu_programs(settings)
+        elif choice.startswith("⌨️"):
+            menu_keybinds(settings)
+        elif choice.startswith("🔄"):
+            apply_settings(settings, reload=True)
+            if shutil.which("notify-send"):
+                subprocess.run(["notify-send", "Dotfiles", "Servicios recargados con éxito"], capture_output=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        prog="dot-config",
+        description="Gestor y sincronizador de Ajustes de Usuario para dotfiles.",
+    )
+    subparsers = parser.add_subparsers(dest="command")
+
+    # list
+    subparsers.add_parser("list", help="Muestra los ajustes configurados actualmente")
+
+    # get
+    get_p = subparsers.add_parser("get", help="Obtiene el valor de una clave")
+    get_p.add_argument("key", help="Clave a consultar (ej. idle.lock_timeout o programs.browser)")
+
+    # set
+    set_p = subparsers.add_parser("set", help="Modifica un ajuste y sincroniza el sistema")
+    set_p.add_argument("key", help="Clave a modificar (ej. idle.lock_timeout o programs.editor)")
+    set_p.add_argument("value", help="Nuevo valor (ej. 300, 10m, code, firefox)")
+    set_p.add_argument("--no-apply", action="store_true", help="Guarda sin regenerar ni recargar demonios")
+
+    # apply
+    apply_p = subparsers.add_parser("apply", help="Regenera las configs y recarga los servicios")
+    apply_p.add_argument("--no-reload", action="store_true", help="No recarga demonios de compositor ni hypridle")
+
+    # menu / wofi
+    subparsers.add_parser("menu", help="Abre el menú interactivo con Wofi")
+    subparsers.add_parser("wofi", help="Alias de menu")
+
+    args = parser.parse_args()
+    settings = load_settings()
+
+    if args.command in ("menu", "wofi"):
+        cmd_menu(settings)
+    elif args.command == "list":
+        cmd_list(settings)
+    elif args.command == "get":
+        cmd_get(settings, args.key)
+    elif args.command == "set":
+        cmd_set(settings, args.key, args.value, no_apply=args.no_apply)
+    elif args.command == "apply":
+        apply_settings(settings, reload=not args.no_reload)
+        print("✓ Configuraciones generadas y servicios recargados exitosamente.")
+    else:
+        # Sin argumentos: si hay display Wayland/X11 abrimos menú interactivo, si no, mostramos list
+        if os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY"):
+            cmd_menu(settings)
+        else:
+            cmd_list(settings)
+
+
+if __name__ == "__main__":
+    main()

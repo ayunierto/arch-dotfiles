@@ -1,0 +1,135 @@
+# ncmpcpp — cliente MPD para terminal
+# Colores: nombres ANSI, que kitty mapea a Catppuccin Mocha
+# (config/kitty/current-theme.conf), así que no hace falta repetir la paleta.
+
+##### directorios #####
+ncmpcpp_directory = ~/.local/share/ncmpcpp
+lyrics_directory = ~/.local/share/ncmpcpp/lyrics
+
+##### conexión #####
+# 127.0.0.1 explícito: "localhost" puede resolver a ::1 y MPD solo escucha IPv4.
+mpd_host = 127.0.0.1
+mpd_port = 6600
+mpd_music_dir = ~/Music
+mpd_connection_timeout = 5
+
+##### visualizador (DESACTIVADO) #####
+# Con el visualizador apagado, ncmpcpp igualmente intenta abrir la fifo al
+# arrancar y muestra avisos en la barra de estado. Para evitarlo se apunta a
+# /dev/null y a una salida que sí existe. Para activarlo de verdad:
+#   1. Descomenta el bloque `audio_output` fifo de config/mpd/mpd.conf.
+#   2. Pon visualizer_data_source = ~/.cache/mpd/fifo
+#      y visualizer_output_name = ncmpcpp fifo.
+#   3. Descomenta el resto de opciones visualizer_* de abajo.
+# Cerrar ncmpcpp mientras suena música puede congelar la reproducción con la
+# fifo activa.
+visualizer_data_source = /dev/null
+visualizer_output_name = PipeWire
+#visualizer_in_stereo = yes
+#visualizer_type = spectrum
+#visualizer_fps = 60
+#visualizer_autoscale = no
+#visualizer_look = ●▮
+#visualizer_color = blue, cyan, green, yellow, magenta, red
+
+##### formato de canciones #####
+song_list_format = {%a - }{%t}|{$8%f$9}$R{$3(%l)$9}
+song_status_format = {{%a - %b }{%t}}|{%f}
+song_library_format = {%n - }{%t}|{%f}
+alternative_header_first_line_format = $b$1$aqqu$/a$9 {%t}|{%f} $1$atqq$/a$9$/b
+alternative_header_second_line_format = {{$4$b%a$/b$9}{ - $7%b$9}{ ($4%y$9)}}|{%D}
+now_playing_prefix = $b
+now_playing_suffix = $/b
+current_item_prefix = $(blue)$r
+current_item_suffix = $/r$(end)
+current_item_inactive_column_prefix = $(white)$r
+current_item_inactive_column_suffix = $/r$(end)
+browser_playlist_prefix = $2playlist$9
+selected_item_prefix = $6
+selected_item_suffix = $9
+modified_item_prefix = $3> $9
+song_window_title_format = {%a - }{%t}|{%f}
+browser_sort_mode = type
+browser_sort_format = {%a - }{%t}|{%f} {%l}
+
+##### columnas #####
+song_columns_list_format = (20)[]{a} (6f)[green]{NE} (50)[white]{t|f:Title} (20)[cyan]{b} (7f)[magenta]{l}
+
+##### interfaz #####
+playlist_display_mode = columns
+browser_display_mode = columns
+search_engine_display_mode = columns
+playlist_editor_display_mode = columns
+discard_colors_if_item_is_selected = yes
+show_duplicate_tags = yes
+incremental_seeking = yes
+seek_time = 1
+volume_change_step = 2
+autocenter_mode = yes
+centered_cursor = yes
+progressbar_look = ━╸─
+default_place_to_search_in = database
+user_interface = alternative
+data_fetching_delay = yes
+media_library_primary_tag = artist
+default_find_mode = wrapped
+default_tag_editor_pattern = %n - %t
+header_visibility = yes
+statusbar_visibility = yes
+titles_visibility = yes
+header_text_scrolling = yes
+cyclic_scrolling = no
+follow_now_playing_lyrics = yes
+fetch_lyrics_for_current_song_in_background = yes
+store_lyrics_in_song_dir = no
+allow_for_physical_item_deletion = no
+space_add_mode = add_remove
+show_hidden_files_in_local_browser = no
+mouse_support = yes
+mouse_list_scroll_whole_page = no
+lines_scrolled = 5
+empty_tag_marker = <vacío>
+media_library_sort_by_mtime = no
+enable_window_title = yes
+search_engine_default_search_mode = 1
+external_editor = code
+use_console_editor = no
+
+##### pantallas #####
+screen_switcher_mode = playlist, browser, search_engine, media_library, playlist_editor, tag_editor, outputs, clock, lyrics
+startup_screen = playlist
+locked_screen_width_part = 50
+ask_for_locked_screen_width_part = yes
+media_library_column_width_ratio_two = 1:1
+media_library_column_width_ratio_three = 1:1:1
+playlist_editor_column_width_ratio = 1:2
+jump_to_now_playing_song_at_start = yes
+ask_before_clearing_playlists = yes
+clock_display_seconds = no
+display_volume_level = yes
+display_bitrate = yes
+display_remaining_time = no
+regular_expressions = perl
+ignore_leading_the = no
+ignore_diacritics = no
+block_search_constraints_change_if_items_found = yes
+tag_editor_extended_numeration = no
+
+##### colores #####
+colors_enabled = yes
+empty_tag_color = default
+header_window_color = blue
+volume_color = default
+state_line_color = default
+state_flags_color = default:b
+main_window_color = default
+color1 = white
+color2 = green
+progressbar_color = default:b
+progressbar_elapsed_color = blue:b
+statusbar_color = default
+statusbar_time_color = default:b
+player_state_color = blue:b
+alternative_ui_separator_color = default:b
+window_border_color = default
+active_window_border = blue

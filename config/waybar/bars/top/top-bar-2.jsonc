@@ -9,10 +9,8 @@
     "custom/weather",
     "memory",
     "cpu",
-    "disk"
-    // >>> deepseek-left >>>
-    ,"custom/deepseek"
-    // <<< deepseek-left <<<
+    "disk",
+    "mpd"
   ],
   "modules-center": [
     "hyprland/workspaces"
@@ -39,13 +37,11 @@
     "~/.config/waybar/modules/hyprland-workspaces-persistent.jsonc",
     "~/.config/waybar/modules/cpu.jsonc",
     "~/.config/waybar/modules/disk.jsonc",
-    // >>> deepseek-include >>>
-    "~/.config/waybar/modules/custom-deepseek.jsonc",
-    // <<< deepseek-include <<<
     "~/.config/waybar/modules/hyprland-window.jsonc",
     "~/.config/waybar/modules/backlight.jsonc",
     "~/.config/waybar/modules/custom-hyprsunset.jsonc",
     "~/.config/waybar/modules/temperature.jsonc",
+    "~/.config/waybar/modules/mpd.jsonc",
     "~/.config/waybar/modules/pulseaudio.jsonc",
     "~/.config/waybar/modules/network.jsonc",
     "~/.config/waybar/modules/custom-notifications.jsonc",

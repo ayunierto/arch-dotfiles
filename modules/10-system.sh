@@ -10,6 +10,7 @@ pkg_install \
   github-cli hyprpaper hypridle hyprlock hyprsunset \
   waybar swaync wofi kitty swayosd \
   grim slurp wl-clipboard wtype brightnessctl playerctl wmctrl wf-recorder \
+  mpd mpc ncmpcpp mpd-mpris \
   wireplumber pavucontrol \
   network-manager-applet blueman \
   papirus-icon-theme gnome-themes-extra \

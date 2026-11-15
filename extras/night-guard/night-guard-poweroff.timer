@@ -1,0 +1,12 @@
+[Unit]
+Description=Night Guard: apagado diario a las 23:00
+
+[Timer]
+OnCalendar=*-*-* 23:00:00
+AccuracySec=1s
+# Si la PC estaba apagada a las 23:00, no se apaga de golpe al arrancar
+Persistent=false
+Unit=night-guard-poweroff.service
+
+[Install]
+WantedBy=timers.target
