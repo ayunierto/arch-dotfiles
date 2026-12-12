@@ -27,3 +27,7 @@ _Avoid_: Hotkey, keybinding interno, bind del compositor
 **Menú de Ajustes**:
 Interfaz interactiva basada en Wofi para inspeccionar y alterar visualmente los Ajustes de Usuario y disparar la recarga del sistema.
 _Avoid_: Panel de control, preferences GUI, selector
+
+**Radio Wi-Fi**:
+Estado encendido/apagado del transmisor inalámbrico del equipo. Apagada, no hay escaneo ni conexión Wi-Fi posible; es distinto de desconectarse de una red concreta con la radio encendida.
+_Avoid_: Desconectar el Wi-Fi, modo avión (que abarca también Bluetooth)

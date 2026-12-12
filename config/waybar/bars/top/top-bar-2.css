@@ -195,6 +195,15 @@ menuseparator {
     color: @Teal;
 }
 
+/* Radio Wi-Fi apagada (rfkill) o encendida sin red */
+#network.disabled {
+    color: @Subtext0;
+}
+
+#network.disconnected {
+    color: @Red;
+}
+
 /* Reproductor MPD (ncmpcpp) */
 #mpd {
     color: @foreground;

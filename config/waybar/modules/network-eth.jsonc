@@ -1,0 +1,14 @@
+{
+  "network#eth": {
+    // Solo ethernet: aparece con el cable conectado y se oculta sin él
+    // (un formato vacío oculta el módulo).
+    "interface": "en*",
+    "format": "",
+    "format-ethernet": "󰈀 ",
+    "format-linked": "󰈀 ",
+    "format-disconnected": "",
+    "tooltip-format-ethernet": "Cable: {ifname}\n{ipaddr}/{cidr}",
+    "tooltip-format-linked": "Cable: {ifname} (sin IP)",
+    "max-length": 100,
+  },
+}

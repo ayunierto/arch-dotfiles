@@ -43,6 +43,22 @@ hl.window_rule({
     float = true,
 })
 
+-- Mantener los editores de código completamente opacos, incluso cuando
+-- pierden el foco. `override` evita que se multiplique por la opacidad global.
+hl.window_rule({
+    name = "opaque-zed",
+    match = { class = "dev.zed.Zed" },
+
+    opacity = "1.0 override 1.0 override 1.0 override",
+})
+
+hl.window_rule({
+    name = "opaque-vscode",
+    match = { class = "^(code|Code)$" },
+
+    opacity = "1.0 override 1.0 override 1.0 override",
+})
+
 -----------------
 --- LAYERRULES ---
 -----------------
