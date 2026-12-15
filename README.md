@@ -13,6 +13,7 @@ Entorno de desarrollo reproducible para Arch Linux: instalador bash modular y co
 - [Documentación](#documentación)
 - [Extras opcionales](#extras-opcionales)
 - [Gestor de extras (`module`)](#gestor-de-extras-module)
+- [Transcribir audios (`transcribir`)](#transcribir-audios-transcribir)
 - [Contributing](#contributing)
 - [Licencia](#licencia)
 
@@ -51,7 +52,7 @@ Es idempotente: los archivos existentes se respaldan como `<archivo>.bak.<epoch>
 ├── lib/              # helpers (pacman, AUR, symlinks, systemd, bloques de módulos, logs)
 ├── modules/          # pasos del instalador (10..90)
 ├── config/           # gtk, hypr, kitty, mpd, ncmpcpp, opencode, swaync, swayosd, waybar, wofi
-├── bin/              # module, wifi-menu, wofi-emoji, screen-recorder, reload-waybar, reload-swaync
+├── bin/              # module, transcribir, wifi-menu, wofi-emoji, screen-recorder, reload-waybar, reload-swaync
 ├── docs/             # guías adicionales
 └── extras/           # extras opcionales (no los instala install.sh)
 ```
@@ -116,6 +117,21 @@ Cómo funciona:
 - Mientras un extra está instalado, sus bloques marcan los archivos compartidos como modificados: `git status` sucio es **esperado**. Tras `module uninstall`, `git diff` queda vacío.
 
 > `module uninstall` detiene también cualquier proceso que el extra haya arrancado (p. ej. el watcher `deepseek-peak.sh watch`) y recarga la barra si waybar está corriendo.
+
+## Transcribir audios (`transcribir`)
+
+`bin/transcribir` (enlazado a `~/.local/bin/transcribir`) envuelve `whisper-cli` de [whisper.cpp](https://github.com/ggml-org/whisper.cpp) para pasar de audio a `.txt` sin repetir parámetros:
+
+```bash
+transcribir ~/Downloads/Franklin\ Torres\ Guerra.mp3   # -> ./franklin-torres-guerra.txt
+transcribir ~/Downloads/*.opus                          # un .txt por audio
+transcribir -l en -o ~/Transcripciones charla.m4a       # otro idioma y carpeta de salida
+```
+
+- Por defecto: modelo `ggml-large-v3-turbo.bin`, idioma `es`, 8 hilos y salida en el directorio actual. Opciones: `-l IDIOMA` (`auto` detecta), `-m MODELO`, `-t HILOS`, `-o CARPETA`, `-h`.
+- El nombre del `.txt` es el del audio en minúsculas, sin acentos y con guiones.
+- Convierte antes con `ffmpeg` a WAV 16 kHz mono, así acepta también notas de voz (`.opus`, `.m4a`) que `whisper-cli` no lee.
+- **whisper.cpp no lo instala `install.sh`**: se espera compilado en `~/whisper.cpp` (`build/bin/whisper-cli` y el modelo en `models/`). Se cambia con las variables `WHISPER_DIR` y `WHISPER_MODEL`.
 
 ## Contributing
 
