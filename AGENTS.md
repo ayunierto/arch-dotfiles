@@ -16,6 +16,7 @@ Dotfiles personales de Arch Linux + un instalador bash modular. Sin código de a
 - Todo es idempotente/re-ejecutable; ejecutar `./install.sh` necesita `sudo` (pacman) y solo funciona en Arch.
 - El repo es la fuente de verdad: `~/.zshrc`, `~/.aliases`, `~/.exports`, `~/.gitconfig`, las reglas globales del agente (`~/.config/opencode/AGENTS.md`), los temas de opencode (`~/.config/opencode/themes`) y todo lo de `~/.config/{gtk-3.0,gtk-4.0,hypr,kitty,mpd,ncmpcpp,swaync,swayosd,waybar,wofi}` son symlinks hacia este repo. Edita los archivos aquí, no las copias enlazadas.
 - Los respaldos generados (`*.bak`, `*.bak.*`, `*.orig`) están en `.gitignore`; no los versiones.
+- **Toda funcionalidad que el usuario invoque se documenta en el mismo cambio**, no en un paso aparte. Esto incluye comandos de `bin/`, extras, atajos de Hyprland, aliases y módulos de waybar. En `README.md` (o en el `README.md` del extra/carpeta) debe quedar qué es, cómo se usa (con un ejemplo), sus opciones y dependencias externas que el instalador no cubre (p. ej. `transcribir` necesita whisper.cpp en `~/whisper.cpp`). Actualiza también el índice y el árbol de `## Estructura` si aplica. Un cambio sin su doc no está terminado.
 
 ## Trampas
 
