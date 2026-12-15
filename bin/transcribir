@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Transcribe audios con whisper.cpp y deja un .txt por audio.
+#
+#   transcribir audio.mp3 [otro.m4a ...]
+#
+# El .txt se escribe en el directorio actual con el nombre del audio en
+# minúsculas, sin acentos y con guiones: "Franklin Torres Guerra.mp3" ->
+# franklin-torres-guerra.txt. Con -o se puede elegir otra carpeta.
+#
+# El audio se pasa antes por ffmpeg a WAV 16 kHz mono: whisper-cli solo lee
+# wav/mp3/flac/ogg-vorbis, y las notas de voz (opus, m4a) fallarían.
+
+WHISPER_DIR="${WHISPER_DIR:-$HOME/whisper.cpp}"
+modelo="${WHISPER_MODEL:-$WHISPER_DIR/models/ggml-large-v3-turbo.bin}"
+idioma="es"
+hilos="8"
+salida="."
+
+uso() {
+  cat <<EOF
+Uso: $(basename "$0") [opciones] audio [audio ...]
+
+Opciones:
+  -l IDIOMA   idioma del audio (por defecto: es; "auto" para detectarlo)
+  -m MODELO   ruta al modelo ggml (por defecto: ${modelo/#$HOME/\~})
+  -t HILOS    hilos de CPU (por defecto: $hilos)
+  -o CARPETA  carpeta donde guardar los .txt (por defecto: la actual)
+  -h          muestra esta ayuda
+
+Variables: WHISPER_DIR (por defecto ~/whisper.cpp), WHISPER_MODEL.
+EOF
+}
+
+while getopts ":l:m:t:o:h" opt; do
+  case "$opt" in
+    l) idioma="$OPTARG" ;;
+    m) modelo="$OPTARG" ;;
+    t) hilos="$OPTARG" ;;
+    o) salida="$OPTARG" ;;
+    h) uso; exit 0 ;;
+    :) echo "Error: -$OPTARG necesita un valor" >&2; exit 1 ;;
+    *) echo "Error: opción desconocida -$OPTARG" >&2; uso >&2; exit 1 ;;
+  esac
+done
+shift $((OPTIND - 1))
+
+[[ $# -gt 0 ]] || { uso >&2; exit 1; }
+
+cli="$WHISPER_DIR/build/bin/whisper-cli"
+[[ -x "$cli" ]] || { echo "Error: no encuentro whisper-cli en $cli (ajusta WHISPER_DIR)" >&2; exit 1; }
+[[ -f "$modelo" ]] || { echo "Error: no encuentro el modelo $modelo" >&2; exit 1; }
+command -v ffmpeg >/dev/null || { echo "Error: falta ffmpeg (sudo pacman -S ffmpeg)" >&2; exit 1; }
+mkdir -p "$salida"
+
+# "Franklin Torres Guerra.mp3" -> "franklin-torres-guerra"
+slug() {
+  local base="${1##*/}"
+  base="${base%.*}"
+  printf '%s' "$base" \
+    | iconv -f UTF-8 -t ASCII//TRANSLIT 2>/dev/null \
+    | tr '[:upper:]' '[:lower:]' \
+    | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g'
+}
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+fallos=0
+for audio in "$@"; do
+  if [[ ! -f "$audio" ]]; then
+    echo "Error: no existe $audio" >&2
+    fallos=$((fallos + 1))
+    continue
+  fi
+
+  nombre="$(slug "$audio")"
+  [[ -n "$nombre" ]] || nombre="transcripcion"
+  destino="$salida/$nombre"
+
+  echo "==> Transcribiendo: $audio"
+  wav="$tmp/$nombre.wav"
+  if ! ffmpeg -nostdin -loglevel error -y -i "$audio" -ar 16000 -ac 1 -c:a pcm_s16le "$wav"; then
+    echo "Error: ffmpeg no pudo convertir $audio" >&2
+    fallos=$((fallos + 1))
+    continue
+  fi
+
+  if "$cli" -m "$modelo" -f "$wav" -l "$idioma" -t "$hilos" -np -otxt -of "$destino"; then
+    echo "==> Listo: $destino.txt"
+  else
+    echo "Error: whisper-cli falló con $audio" >&2
+    fallos=$((fallos + 1))
+  fi
+  rm -f "$wav"
+done
+
+[[ $fallos -eq 0 ]]

@@ -9,7 +9,7 @@ pkg_install \
   fzf ripgrep fd bat lsd jq ca-certificates libnotify \
   github-cli hyprpaper hypridle hyprlock hyprsunset \
   waybar swaync wofi kitty swayosd \
-  grim slurp wl-clipboard wtype brightnessctl playerctl wmctrl wf-recorder \
+  grim slurp wl-clipboard wtype brightnessctl playerctl wmctrl wf-recorder ffmpeg \
   mpd mpc ncmpcpp mpd-mpris \
   wireplumber pavucontrol \
   network-manager-applet blueman \

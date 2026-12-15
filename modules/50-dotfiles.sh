@@ -29,6 +29,7 @@ link_file "$DOTFILES_DIR/bin/wofi-emoji" "$HOME/.local/bin/wofi-emoji"
 link_file "$DOTFILES_DIR/bin/wifi-menu" "$HOME/.local/bin/wifi-menu"
 link_file "$DOTFILES_DIR/bin/module" "$HOME/.local/bin/module"
 link_file "$DOTFILES_DIR/bin/dot-config" "$HOME/.local/bin/dot-config"
+link_file "$DOTFILES_DIR/bin/transcribir" "$HOME/.local/bin/transcribir"
 
 chmod +x \
   "$HOME/.local/bin/reload-swaync" \
@@ -37,7 +38,8 @@ chmod +x \
   "$HOME/.local/bin/wofi-emoji" \
   "$HOME/.local/bin/wifi-menu" \
   "$HOME/.local/bin/module" \
-  "$HOME/.local/bin/dot-config"
+  "$HOME/.local/bin/dot-config" \
+  "$HOME/.local/bin/transcribir"
 
 # Genera los archivos derivados y aplica los ajustes de usuario
 "$HOME/.local/bin/dot-config" apply --no-reload
