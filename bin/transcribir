@@ -9,11 +9,16 @@ set -euo pipefail
 # minúsculas, sin acentos y con guiones: "Franklin Torres Guerra.mp3" ->
 # franklin-torres-guerra.txt. Con -o se puede elegir otra carpeta.
 #
+# Sin -m (ni WHISPER_MODEL) y en una terminal, muestra un menú con los modelos
+# de $WHISPER_DIR/models para elegir; fuera de una terminal usa large-v3-turbo.
+#
 # El audio se pasa antes por ffmpeg a WAV 16 kHz mono: whisper-cli solo lee
 # wav/mp3/flac/ogg-vorbis, y las notas de voz (opus, m4a) fallarían.
 
 WHISPER_DIR="${WHISPER_DIR:-$HOME/whisper.cpp}"
-modelo="${WHISPER_MODEL:-$WHISPER_DIR/models/ggml-large-v3-turbo.bin}"
+modelos_dir="$WHISPER_DIR/models"
+modelo_def="$modelos_dir/ggml-large-v3-turbo.bin"
+modelo="${WHISPER_MODEL:-}"
 idioma="es"
 hilos="8"
 salida="."
@@ -24,21 +29,24 @@ Uso: $(basename "$0") [opciones] audio [audio ...]
 
 Opciones:
   -l IDIOMA   idioma del audio (por defecto: es; "auto" para detectarlo)
-  -m MODELO   ruta al modelo ggml (por defecto: ${modelo/#$HOME/\~})
+  -m MODELO   modelo: ruta a un .bin o nombre corto (small, large-v3-turbo...).
+              Sin -m se muestra un menú para elegirlo.
+  -d          usa el modelo por defecto (large-v3-turbo) sin preguntar
   -t HILOS    hilos de CPU (por defecto: $hilos)
   -o CARPETA  carpeta donde guardar los .txt (por defecto: la actual)
   -h          muestra esta ayuda
 
-Variables: WHISPER_DIR (por defecto ~/whisper.cpp), WHISPER_MODEL.
+Variables: WHISPER_DIR (por defecto ~/whisper.cpp), WHISPER_MODEL (evita el menú).
 EOF
 }
 
-while getopts ":l:m:t:o:h" opt; do
+while getopts ":l:m:t:o:dh" opt; do
   case "$opt" in
     l) idioma="$OPTARG" ;;
     m) modelo="$OPTARG" ;;
     t) hilos="$OPTARG" ;;
     o) salida="$OPTARG" ;;
+    d) modelo="$modelo_def" ;;
     h) uso; exit 0 ;;
     :) echo "Error: -$OPTARG necesita un valor" >&2; exit 1 ;;
     *) echo "Error: opción desconocida -$OPTARG" >&2; uso >&2; exit 1 ;;
@@ -50,6 +58,47 @@ shift $((OPTIND - 1))
 
 cli="$WHISPER_DIR/build/bin/whisper-cli"
 [[ -x "$cli" ]] || { echo "Error: no encuentro whisper-cli en $cli (ajusta WHISPER_DIR)" >&2; exit 1; }
+
+# Menú de modelos: ggml-*.bin de la carpeta de modelos, sin los for-tests-*
+# (son de juguete) ni el VAD silero. Va primero el modelo por defecto.
+elegir_modelo() {
+  local -a lista=()
+  local f
+  [[ -f "$modelo_def" ]] && lista+=("$(basename "$modelo_def" .bin)")
+  for f in "$modelos_dir"/ggml-*.bin; do
+    [[ -f "$f" && "$f" != "$modelo_def" && "$f" != *silero* ]] || continue
+    lista+=("$(basename "$f" .bin)")
+  done
+  [[ ${#lista[@]} -gt 0 ]] || { echo "Error: no hay modelos ggml-*.bin en $modelos_dir" >&2; return 1; }
+
+  local -a filas=()
+  for f in "${lista[@]}"; do
+    filas+=("$(printf '%-28s %s' "${f#ggml-}" "$(du -h "$modelos_dir/$f.bin" | cut -f1)")")
+  done
+
+  local sel
+  if command -v fzf >/dev/null; then
+    sel="$(printf '%s\n' "${filas[@]}" | fzf --height=~40% --reverse --no-sort \
+      --prompt='Modelo > ' --header='Elige el modelo de whisper (Esc cancela)')" || return 1
+  else
+    PS3="Modelo (número): "
+    select sel in "${filas[@]}"; do [[ -n "$sel" ]] && break; done
+    [[ -n "$sel" ]] || return 1
+  fi
+  printf '%s/ggml-%s.bin' "$modelos_dir" "${sel%% *}"
+}
+
+if [[ -z "$modelo" ]]; then
+  if [[ -t 0 && -t 2 ]]; then
+    modelo="$(elegir_modelo)" || { echo "Cancelado." >&2; exit 1; }
+  else
+    modelo="$modelo_def"
+  fi
+elif [[ "$modelo" != */* && ! -f "$modelo" ]]; then
+  # Nombre corto: "small" -> $modelos_dir/ggml-small.bin
+  modelo="$modelos_dir/ggml-${modelo#ggml-}"
+  modelo="${modelo%.bin}.bin"
+fi
 [[ -f "$modelo" ]] || { echo "Error: no encuentro el modelo $modelo" >&2; exit 1; }
 command -v ffmpeg >/dev/null || { echo "Error: falta ffmpeg (sudo pacman -S ffmpeg)" >&2; exit 1; }
 mkdir -p "$salida"

@@ -125,10 +125,12 @@ Cómo funciona:
 ```bash
 transcribir ~/Downloads/Franklin\ Torres\ Guerra.mp3   # -> ./franklin-torres-guerra.txt
 transcribir ~/Downloads/*.opus                          # un .txt por audio
+transcribir -m small nota.ogg                           # sin menú, con el modelo small
 transcribir -l en -o ~/Transcripciones charla.m4a       # otro idioma y carpeta de salida
 ```
 
-- Por defecto: modelo `ggml-large-v3-turbo.bin`, idioma `es`, 8 hilos y salida en el directorio actual. Opciones: `-l IDIOMA` (`auto` detecta), `-m MODELO`, `-t HILOS`, `-o CARPETA`, `-h`.
+- **Elegir modelo**: sin `-m`, abre un menú (`fzf`, o uno numerado si no está) con los `ggml-*.bin` de `~/whisper.cpp/models` y su tamaño; `large-v3-turbo` va primero. Para saltarlo: `-m small` (nombre corto o ruta a un `.bin`), `-d` (usa `large-v3-turbo`) o la variable `WHISPER_MODEL`. Fuera de una terminal no pregunta y usa `large-v3-turbo`.
+- Por defecto: idioma `es`, 8 hilos y salida en el directorio actual. Opciones: `-l IDIOMA` (`auto` detecta), `-m MODELO`, `-d`, `-t HILOS`, `-o CARPETA`, `-h`.
 - El nombre del `.txt` es el del audio en minúsculas, sin acentos y con guiones.
 - Convierte antes con `ffmpeg` a WAV 16 kHz mono, así acepta también notas de voz (`.opus`, `.m4a`) que `whisper-cli` no lee.
 - **whisper.cpp no lo instala `install.sh`**: se espera compilado en `~/whisper.cpp` (`build/bin/whisper-cli` y el modelo en `models/`). Se cambia con las variables `WHISPER_DIR` y `WHISPER_MODEL`.
